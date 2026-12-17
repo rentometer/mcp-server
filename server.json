@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.rentometer/rentometer",
+  "title": "Rentometer",
+  "description": "Rent comps, rent statistics and area data from Rentometer for rental market analysis.",
+  "websiteUrl": "https://www.rentometer.com/connect",
+  "version": "0.5.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://www.rentometer.com/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@rentometer/rentometer-mcp",
+      "version": "0.5.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
