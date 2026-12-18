@@ -12,10 +12,17 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 
 /** rentometer_property_rents' max_age when the caller omits it (days). */
 const PROPERTY_RENTS_MAX_AGE = 730;
+
+// The Pro Report download link is /api/v1/download_pro_report with a scoped
+// auth_key (a year, ApiLinkToken::EXPIRY), not a file URL. Mirrors
+// PDF_LINK_NOTE in app/services/mcp/rentometer_server.rb.
+const PDF_LINK_NOTE =
+  "The download link serves the PDF for up to a year, while this account keeps API access. " +
+  "Anyone holding the link can open the PDF, so share it only with people who should see the report.";
 
 const DEFAULT_BASE_URL =
   process.env.RENTOMETER_BASE_URL ?? "https://www.rentometer.com";
@@ -550,8 +557,8 @@ export function buildServer(opts: BuildServerOptions = {}): McpServer {
   server.tool(
     "rentometer_pro_report_status",
     "Check whether a requested Pro PDF report is ready. Free. Returns its queued/ready state and, " +
-      "once ready, the download link. Anyone with the link can open the PDF, so share it only with " +
-      "people who should see the report.",
+      "once ready, the download link. " +
+      PDF_LINK_NOTE,
     { token: searchToken("The `token` passed to rentometer_request_pro_report.") },
     async (args) =>
       callRentometer("GET", "/api/v1/pro_report_status", { query: args }),
@@ -559,8 +566,8 @@ export function buildServer(opts: BuildServerOptions = {}): McpServer {
 
   server.tool(
     "rentometer_download_pro_report",
-    "Get the download link for a finished Pro PDF report. Free. Once the report is ready this is " +
-      "the same answer rentometer_pro_report_status gives.",
+    "Get the download link for a finished Pro PDF report. Free. Opening the link downloads the PDF. " +
+      PDF_LINK_NOTE,
     {
       token: searchToken("The `token` passed to rentometer_request_pro_report."),
       download: z
