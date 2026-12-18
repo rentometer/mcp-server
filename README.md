@@ -44,7 +44,7 @@ desktop/CLI MCP client (Claude Desktop, Cursor, Windsurf, Zed) with their own AP
 
 For **remote MCP connectors** (Claude / ChatGPT "add a custom connector"), point at the
 **hosted endpoint served by the Rentometer Rails app at `https://www.rentometer.com/mcp`** — no
-install, OAuth sign-in, per-user credits. Same 15 tools. Connecting is "paste the `/mcp` URL →
+install, OAuth sign-in, per-user credits. Same 17 tools. Connecting is "paste the `/mcp` URL →
 Connect → approve OAuth"; see the website's **Connect** page. (The hosted endpoint is part of the
 Rails app, not this package.)
 
@@ -74,10 +74,14 @@ Restart Claude Desktop. The tools appear under the hammer/wrench icon.
 ### Claude Code
 
 ```bash
-claude mcp add rentometer \
-  --command "npx -y @rentometer/rentometer-mcp" \
-  --env RENTOMETER_API_KEY=your_key_here
+claude mcp add rentometer -e RENTOMETER_API_KEY=your_key_here -- npx -y @rentometer/rentometer-mcp
 ```
+
+Keep the server name before `-e` (the flag takes several values, so a name after
+it is read as another variable), and everything after `--` is the command.
+Drop `-e …` if you sign in with `npx -y @rentometer/rentometer-mcp auth`
+(below). To use the hosted connector instead, with no install:
+`claude mcp add --transport http rentometer https://www.rentometer.com/mcp`.
 
 ### Cursor / Windsurf / Zed
 
@@ -152,27 +156,49 @@ npx @modelcontextprotocol/inspector npx -y tsx src/index.ts
 The package publishes to npm as `@rentometer/rentometer-mcp` and is listed in
 the official MCP Registry (registry.modelcontextprotocol.io) as
 `com.rentometer/rentometer`. `server.json` is the registry entry: it lists the
-hosted connector (`https://www.rentometer.com/mcp`) and this npm package.
-`spec/lib/mcp_server_package_spec.rb` keeps its name and versions in step with
-`package.json`, so bump all three versions together.
+hosted connector (`https://www.rentometer.com/mcp`), this npm package, its
+source repository and the environment variables it reads.
+`spec/lib/mcp_server_package_spec.rb` keeps it in step with `package.json`.
+Registry versions are immutable, so every change to `server.json` ships with
+the next version.
 
-```bash
-npm install
-npm publish --access public --dry-run   # builds, lists what would upload, sends nothing
-npm publish --access public             # a version can never be re-published
-```
+1. Bump the version in four places: `package.json`, both `version` fields in
+   `server.json` (top level and the npm package entry), and `VERSION` in
+   `src/server.ts` (sent in the User-Agent and the MCP handshake). Merge that PR,
+   then publish from an up-to-date `main`.
+2. Build, dry-run, then publish to npm:
 
-Then update the registry entry with Anthropic's `mcp-publisher` CLI. The
-`com.rentometer/` namespace is proven by a DNS TXT record on rentometer.com:
-`login dns` prints the record to add the first time.
+   ```bash
+   npm install
+   npm run build                           # npm reads package.json before prepublishOnly builds dist/
+   npm publish --access public --dry-run   # builds, lists what would upload, sends nothing
+   npm publish --access public             # a version can never be re-published
+   ```
 
-```bash
-mcp-publisher login dns --domain rentometer.com --private-key <key>
-mcp-publisher publish                   # reads server.json
-```
+   A clean dry run prints no `bin` warnings. If npm says a `bin` script name
+   "was invalid and removed", it's cosmetic: npm only stripped a leading `./`
+   from the path and kept the entry.
+3. Wait until `npm view @rentometer/rentometer-mcp version` shows the new
+   version. npm can take a few minutes to make a publish live, and the registry
+   rejects an entry whose npm version doesn't exist yet or whose `mcpName`
+   doesn't match.
+4. Publish the registry entry with Anthropic's `mcp-publisher` CLI:
 
-Publish to npm first: the registry checks that the npm version exists and
-that its `mcpName` matches.
+   ```bash
+   mcp-publisher login dns --domain rentometer.com --private-key <key>
+   mcp-publisher publish                   # reads server.json
+   ```
+
+   The `com.rentometer/` namespace is proven by a DNS TXT record on
+   rentometer.com (`login dns` prints the record to add the first time).
+   `<key>` is the hex Ed25519 private key. Derive it from the PEM with:
+
+   ```bash
+   openssl pkey -in mcp-registry-key.pem -outform DER | tail -c 32 | xxd -p -c 64
+   ```
+
+   The registry docs' `openssl pkey -noout -text | grep -A3 priv:` variant
+   fails on some OpenSSL builds.
 
 ## Notes
 
@@ -183,3 +209,6 @@ that its `mcpName` matches.
 - For the `rentometer_download_pro_report` tool, we recommend agents leave
   `download=false` and return the link URL — streaming binary PDF data through
   MCP isn't generally supported by host clients yet.
+- That link is a Rentometer URL, not a file URL: it serves the PDF for up to a
+  year while the account keeps API access, and anyone holding it can open the
+  report. (Before 0.6.0 the API returned a permanent public S3 URL.)
